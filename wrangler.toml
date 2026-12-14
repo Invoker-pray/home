@@ -1,9 +1,21 @@
 name = "jiao-home"
+main = "src/worker.js"
 compatibility_date = "2026-12-07"
 
 [assets]
-directory = "."
+directory = "public"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
 
 [[routes]]
 pattern = "jiao.moe/*"
 zone_name = "jiao.moe"
+
+# Same-zone subrequests skip routes, so feeds are read through service bindings.
+[[services]]
+binding = "BLOG"
+service = "blog"
+
+[[services]]
+binding = "TECH"
+service = "tech"

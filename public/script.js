@@ -1,10 +1,3 @@
-// Add a site here once it publishes an Atom feed.
-const SOURCES = [
-  { name: "Blog", feed: "https://blog.jiao.moe/atom.xml" },
-  // { name: "Tech", feed: "https://tech.jiao.moe/atom.xml" },
-  // { name: "Photo", feed: "https://photo.jiao.moe/atom.xml" },
-  // { name: "Video", feed: "https://video.jiao.moe/atom.xml" },
-];
 const LIMIT = 4;
 
 const list = document.getElementById("recent-list");
@@ -16,26 +9,11 @@ document.querySelectorAll('a[href="#"]').forEach((a) => {
   a.addEventListener("click", (e) => e.preventDefault());
 });
 
-async function loadFeed(source) {
-  const res = await fetch(source.feed);
-  if (!res.ok) throw new Error(`${source.feed} returned ${res.status}`);
-  const xml = new DOMParser().parseFromString(await res.text(), "application/xml");
-
-  return [...xml.querySelectorAll("entry")].flatMap((entry) => {
-    const title = entry.querySelector("title")?.textContent.trim();
-    const href = entry.querySelector("link")?.getAttribute("href");
-    const stamp = (entry.querySelector("published") ?? entry.querySelector("updated"))?.textContent;
-    const date = new Date(stamp);
-
-    let url;
-    try {
-      url = new URL(href, source.feed);
-    } catch {
-      return [];
-    }
-    if (!title || Number.isNaN(date.getTime()) || !/^https?:$/.test(url.protocol)) return [];
-    return [{ source: source.name, title, url: url.href, date }];
-  });
+async function loadRecent() {
+  const res = await fetch("/api/recent");
+  if (!res.ok) throw new Error(`/api/recent returned ${res.status}`);
+  const { items } = await res.json();
+  return items.map((item) => ({ ...item, date: new Date(item.date) }));
 }
 
 function el(tag, className, text) {
@@ -89,15 +67,13 @@ function renderError() {
   since.textContent = "";
 }
 
-Promise.allSettled(SOURCES.map(loadFeed)).then((results) => {
-  const items = results
-    .flatMap((r) => (r.status === "fulfilled" ? r.value : []))
-    .sort((a, b) => b.date - a.date);
-
-  if (items.length === 0) {
-    renderError();
-    return;
-  }
-  renderList(items.slice(0, LIMIT));
-  renderSince(items[0].date);
-});
+loadRecent()
+  .then((items) => {
+    if (items.length === 0) {
+      renderError();
+      return;
+    }
+    renderList(items.slice(0, LIMIT));
+    renderSince(items[0].date);
+  })
+  .catch(renderError);
